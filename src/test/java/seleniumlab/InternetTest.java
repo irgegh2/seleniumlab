@@ -6,29 +6,31 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.openqa.selenium.Alert;
-import org.openqa.selenium.By;
-import org.openqa.selenium.WebElement;
-import org.openqa.selenium.support.ui.ExpectedConditions;
+
+import seleniumlab.pages.BrowserDialog;
+import seleniumlab.pages.DynamicLoadingPage;
+import seleniumlab.pages.JavaScriptAlertsPage;
+import seleniumlab.pages.LoginPage;
+import seleniumlab.pages.NewWindowPage;
+import seleniumlab.pages.SecureAreaPage;
+import seleniumlab.pages.WindowsPage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InternetTest extends BrowserTest {
-    private static final String SITE = "https://the-internet.herokuapp.com";
-    private static final By FLASH = By.id("flash");
-    private static final By RESULT = By.id("result");
-
     @Test
     @DisplayName("2. Вход с правильными данными")
     void acceptsValidLogin() {
-        submitLogin("tomsmith", "SuperSecretPassword!");
+        LoginPage login = new LoginPage(driver, wait);
+        login.open();
+        SecureAreaPage secureArea = login.loginAs("tomsmith", "SuperSecretPassword!");
 
-        WebElement message = visible(FLASH);
-        assertTrue(message.getText().contains("You logged into a secure area!"), message.getText());
-        assertTrue(message.getDomAttribute("class").contains("success"));
-        assertEquals("Secure Area", visible(By.cssSelector("#content h2")).getText());
+        String message = secureArea.message();
+        assertTrue(message.contains("You logged into a secure area!"), message);
+        assertTrue(secureArea.hasSuccessMessage());
+        assertEquals("Secure Area", secureArea.heading());
     }
 
     @ParameterizedTest(name = "2. Ошибка входа: {2}")
@@ -37,74 +39,62 @@ class InternetTest extends BrowserTest {
         "tomsmith, wrong-password, Your password is invalid!"
     })
     void rejectsInvalidLogin(String username, String password, String expected) {
-        submitLogin(username, password);
+        LoginPage login = new LoginPage(driver, wait);
+        login.open();
+        login.submitCredentials(username, password);
 
-        WebElement message = visible(FLASH);
-        assertTrue(message.getText().contains(expected), message.getText());
-        assertTrue(message.getDomAttribute("class").contains("error"));
-    }
-
-    private void submitLogin(String username, String password) {
-        driver.get(SITE + "/login");
-        visible(By.id("username")).sendKeys(username);
-        visible(By.id("password")).sendKeys(password);
-        clickable(By.cssSelector("#login button[type='submit']")).click();
+        String message = login.message();
+        assertTrue(message.contains(expected), message);
+        assertTrue(login.hasErrorMessage());
     }
 
     @Test
     @DisplayName("3. Новая вкладка и возврат к исходной")
     void opensAndClosesNewTab() {
-        driver.get(SITE + "/windows");
-        String original = driver.getWindowHandle();
-        Set<String> tabs = driver.getWindowHandles();
+        WindowsPage windows = new WindowsPage(driver, wait);
+        windows.open();
+        Set<String> originalTabs = windows.tabHandles();
 
-        clickable(By.linkText("Click Here")).click();
-        switchToNewTab(tabs);
-        assertEquals("New Window", visible(By.tagName("h3")).getText());
+        NewWindowPage newWindow = windows.openNewWindow();
+        assertEquals("New Window", newWindow.heading());
 
-        driver.close();
-        driver.switchTo().window(original);
-        assertEquals(tabs, driver.getWindowHandles());
-        assertEquals("Opening a new window", visible(By.cssSelector("#content h3")).getText());
+        newWindow.closeAndReturnToOriginal();
+        assertEquals(originalTabs, windows.tabHandles());
+        assertEquals("Opening a new window", windows.heading());
     }
 
     @Test
     @DisplayName("4. Alert, Confirm и Prompt")
     void handlesJavaScriptDialogs() {
-        driver.get(SITE + "/javascript_alerts");
+        JavaScriptAlertsPage dialogs = new JavaScriptAlertsPage(driver, wait);
+        dialogs.open();
 
-        Alert alert = openDialog("Click for JS Alert");
-        assertEquals("I am a JS Alert", alert.getText());
+        BrowserDialog alert = dialogs.openAlert();
+        assertEquals("I am a JS Alert", alert.text());
         alert.accept();
-        assertEquals("You successfully clicked an alert", visible(RESULT).getText());
+        assertEquals("You successfully clicked an alert", dialogs.result());
 
-        Alert confirm = openDialog("Click for JS Confirm");
-        assertEquals("I am a JS Confirm", confirm.getText());
+        BrowserDialog confirm = dialogs.openConfirm();
+        assertEquals("I am a JS Confirm", confirm.text());
         confirm.accept();
-        assertEquals("You clicked: Ok", visible(RESULT).getText());
+        assertEquals("You clicked: Ok", dialogs.result());
 
         String input = "Selenium prompt test";
-        Alert prompt = openDialog("Click for JS Prompt");
-        assertEquals("I am a JS prompt", prompt.getText());
-        prompt.sendKeys(input);
+        BrowserDialog prompt = dialogs.openPrompt();
+        assertEquals("I am a JS prompt", prompt.text());
+        prompt.enterText(input);
         prompt.accept();
-        assertEquals("You entered: " + input, visible(RESULT).getText());
-    }
-
-    private Alert openDialog(String buttonText) {
-        clickable(By.xpath("//button[normalize-space(.)='" + buttonText + "']")).click();
-        return wait.until(ExpectedConditions.alertIsPresent());
+        assertEquals("You entered: " + input, dialogs.result());
     }
 
     @Test
     @DisplayName("5. Дождаться появления динамического текста")
     void waitsForDynamicText() {
-        driver.get(SITE + "/dynamic_loading");
-        clickable(By.partialLinkText("Example 2")).click();
+        DynamicLoadingPage loading = new DynamicLoadingPage(driver, wait);
+        loading.openSecondExample();
 
-        By message = By.cssSelector("#finish h4");
-        assertFalse(driver.findElements(message).stream().anyMatch(WebElement::isDisplayed));
-        clickable(By.cssSelector("#start button")).click();
-        assertEquals("Hello World!", wait.until(ExpectedConditions.visibilityOfElementLocated(message)).getText());
+        assertFalse(loading.isResultVisible());
+        loading.startLoading();
+        assertEquals("Hello World!", loading.waitForResult());
     }
 }

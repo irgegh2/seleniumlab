@@ -2,44 +2,33 @@ package seleniumlab;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.openqa.selenium.Alert;
-import org.openqa.selenium.By;
-import org.openqa.selenium.WebElement;
-import org.openqa.selenium.support.ui.ExpectedConditions;
+
+import seleniumlab.pages.BrowserDialog;
+import seleniumlab.pages.CatalogPage;
+import seleniumlab.pages.ProductPage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CartTest extends BrowserTest {
     private static final String PRODUCT = "MacBook air";
     private static final String PRICE = "$700";
-    private static final By FIRST_PRODUCT = By.cssSelector("#tbodyid .card-title a");
 
     @Test
     @DisplayName("7. Добавить MacBook air в корзину")
     void addsMacBookAirToCart() {
-        driver.get("https://www.demoblaze.com/");
+        CatalogPage catalog = new CatalogPage(driver, wait);
+        catalog.open();
+        catalog.selectLaptops();
+        catalog.nextPage();
+        assertEquals(PRICE, catalog.priceFor(PRODUCT));
 
-        WebElement firstOnHomePage = visible(FIRST_PRODUCT);
-        clickable(By.linkText("Laptops")).click();
-        wait.until(ExpectedConditions.stalenessOf(firstOnHomePage));
+        ProductPage product = catalog.openProduct(PRODUCT);
+        assertEquals(PRODUCT, product.name());
+        assertEquals(PRICE, product.price());
 
-        WebElement firstOnLaptopsPage = visible(FIRST_PRODUCT);
-        clickable(By.id("next2")).click();
-        wait.until(ExpectedConditions.stalenessOf(firstOnLaptopsPage));
-
-        By productLink = By.linkText(PRODUCT);
-        WebElement card = visible(productLink).findElement(By.xpath("./ancestor::div[@class='card-block']"));
-        assertEquals(PRICE, card.findElement(By.tagName("h5")).getText());
-        clickable(productLink).click();
-
-        assertEquals(PRODUCT, visible(By.cssSelector("#tbodyid .name")).getText());
-        String productPrice = visible(By.cssSelector("#tbodyid .price-container")).getText().strip();
-        assertEquals(PRICE, productPrice.split("\\s+", 2)[0]);
-
-        clickable(By.linkText("Add to cart")).click();
-        Alert confirmation = wait.until(ExpectedConditions.alertIsPresent());
-        assertEquals("Product added", confirmation.getText());
+        BrowserDialog confirmation = product.addToCart();
+        assertEquals("Product added", confirmation.text());
         confirmation.accept();
-        wait.until(ExpectedConditions.not(ExpectedConditions.alertIsPresent()));
+        product.waitForConfirmationToClose();
     }
 }
