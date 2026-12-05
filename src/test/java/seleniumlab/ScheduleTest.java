@@ -21,7 +21,7 @@ class ScheduleTest extends BrowserTest {
     @Test
     @DisplayName("6. Найти расписание группы и проверить подсветку текущего дня")
     void opensGroupScheduleAndHighlightsToday() {
-        String group = System.getProperty("schedule.group", "251-336").strip();
+        String group = System.getProperty("schedule.group", "251-672").strip();
         assertFalse(group.isEmpty(), "Укажи непустой номер группы в -Dschedule.group.");
 
         UniversityHomePage home = new UniversityHomePage(driver, wait);
